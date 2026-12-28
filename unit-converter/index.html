@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Unit Converter</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #b45309;
+      --warning-soft: #fffbeb;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+      --radius: 16px;
+      --radius-sm: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-subtle: #1e293b;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --border-strong: #334155;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-soft: rgba(59, 130, 246, 0.16);
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.14);
+        --warning: #fbbf24;
+        --warning-soft: rgba(251, 191, 36, 0.14);
+        --shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px 0;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.375rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 10px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tab:hover {
+      color: var(--text);
+    }
+
+    .tab[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .tab:focus-visible,
+    .swap-btn:focus-visible,
+    .clear-btn:focus-visible,
+    .history-item:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Converter fields */
+    .converter-stack {
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .field {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .value-input,
+    .result-output {
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+      background: transparent;
+      border: none;
+      padding: 4px 0;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.015em;
+    }
+
+    .value-input::placeholder {
+      color: var(--text-muted);
+      font-weight: 500;
+      opacity: 0.6;
+    }
+
+    .value-input:focus {
+      outline: none;
+    }
+
+    .field:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .result-output {
+      overflow-x: auto;
+      white-space: nowrap;
+      user-select: all;
+    }
+
+    .result-output.empty {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      font: inherit;
+      font-size: 0.925rem;
+      font-weight: 600;
+      color: var(--text);
+      background-color: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 32px 10px 12px;
+      min-height: 44px;
+      max-width: 152px;
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+                        linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+      background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    @media (max-width: 380px) {
+      .field-row {
+        gap: 8px;
+      }
+
+      .value-input,
+      .result-output {
+        font-size: 1.35rem;
+      }
+
+      select {
+        font-size: 0.85rem;
+        padding: 10px 26px 10px 10px;
+        max-width: 128px;
+        background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
+      }
+    }
+
+    /* Swap button */
+    .swap-wrap {
+      display: flex;
+      justify-content: center;
+      margin: -14px 0;
+      position: relative;
+      z-index: 2;
+    }
+
+    .swap-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+      transition: transform 0.2s ease, background-color 0.15s ease, border-color 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .swap-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .swap-btn:active {
+      transform: scale(0.94);
+    }
+
+    .swap-btn svg {
+      width: 20px;
+      height: 20px;
+      transition: transform 0.25s ease;
+    }
+
+    .swap-btn.rotated svg {
+      transform: rotate(180deg);
+    }
+
+    .notice {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.825rem;
+      font-weight: 500;
+      color: var(--warning);
+      background: var(--warning-soft);
+      display: none;
+    }
+
+    .notice.visible {
+      display: block;
+    }
+
+    .formula {
+      margin-top: 12px;
+      font-size: 0.825rem;
+      color: var(--text-muted);
+      text-align: center;
+      min-height: 1.2em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* History */
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .history-header h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .clear-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--danger);
+      font: inherit;
+      font-size: 0.825rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      min-height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .clear-btn:hover:not(:disabled) {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+
+    .clear-btn:disabled {
+      color: var(--text-muted);
+      border-color: var(--border);
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      width: 100%;
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font: inherit;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .history-item:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .history-eq {
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-cat {
+      flex-shrink: 0;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 7px;
+      border-radius: 999px;
+    }
+
+    .history-empty {
+      margin: 0;
+      padding: 18px 8px;
+      text-align: center;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Unit Converter</h1>
+    </header>
+
+    <section class="card" aria-label="Converter">
+      <div class="tabs" role="tablist" aria-label="Unit category">
+        <button class="tab" type="button" role="tab" id="tab-length" data-category="length" aria-selected="true" aria-controls="panel-converter">Length</button>
+        <button class="tab" type="button" role="tab" id="tab-weight" data-category="weight" aria-selected="false" aria-controls="panel-converter" tabindex="-1">Weight</button>
+        <button class="tab" type="button" role="tab" id="tab-temperature" data-category="temperature" aria-selected="false" aria-controls="panel-converter" tabindex="-1">Temp</button>
+      </div>
+
+      <div id="panel-converter" role="tabpanel" aria-labelledby="tab-length">
+        <div class="converter-stack">
+          <div class="field">
+            <label class="field-label" for="input-value">From</label>
+            <div class="field-row">
+              <input
+                id="input-value"
+                class="value-input"
+                type="number"
+                inputmode="decimal"
+                step="any"
+                placeholder="0"
+                autocomplete="off"
+                aria-label="Value to convert"
+              >
+              <select id="from-unit" aria-label="Source unit"></select>
+            </div>
+          </div>
+
+          <div class="swap-wrap">
+            <button id="swap-btn" class="swap-btn" type="button" aria-label="Swap units" title="Swap units">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 16V4m0 0L3 8m4-4l4 4" />
+                <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="field">
+            <span class="field-label">To</span>
+            <div class="field-row">
+              <output id="result-value" class="result-output empty" for="input-value from-unit to-unit" aria-live="polite">—</output>
+              <select id="to-unit" aria-label="Target unit"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="notice" class="notice" role="status" aria-live="polite"></div>
+        <div id="formula" class="formula"></div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Recent conversions">
+      <div class="history-header">
+        <h2>Recent Conversions</h2>
+        <button id="clear-btn" class="clear-btn" type="button">Clear</button>
+      </div>
+      <ul id="history-list" class="history-list"></ul>
+      <p id="history-empty" class="history-empty">No conversions yet.</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "unit_converter_history_v1";
+      const MAX_HISTORY = 5;
+
+      const CATEGORIES = {
+        length: {
+          label: "Length",
+          defaultFrom: "m",
+          defaultTo: "ft",
+          units: {
+            m: { name: "Meters", symbol: "m", factor: 1 },
+            km: { name: "Kilometers", symbol: "km", factor: 1000 },
+            cm: { name: "Centimeters", symbol: "cm", factor: 0.01 },
+            mm: { name: "Millimeters", symbol: "mm", factor: 0.001 },
+            mi: { name: "Miles", symbol: "mi", factor: 1609.344 },
+            yd: { name: "Yards", symbol: "yd", factor: 0.9144 },
+            ft: { name: "Feet", symbol: "ft", factor: 0.3048 },
+            in: { name: "Inches", symbol: "in", factor: 0.0254 }
+          }
+        },
+        weight: {
+          label: "Weight",
+          defaultFrom: "kg",
+          defaultTo: "lb",
+          units: {
+            kg: { name: "Kilograms", symbol: "kg", factor: 1 },
+            g: { name: "Grams", symbol: "g", factor: 0.001 },
+            mg: { name: "Milligrams", symbol: "mg", factor: 0.000001 },
+            t: { name: "Metric tons", symbol: "t", factor: 1000 },
+            lb: { name: "Pounds", symbol: "lb", factor: 0.45359237 },
+            oz: { name: "Ounces", symbol: "oz", factor: 0.028349523125 }
+          }
+        },
+        temperature: {
+          label: "Temp",
+          defaultFrom: "C",
+          defaultTo: "F",
+          units: {
+            C: { name: "Celsius", symbol: "°C" },
+            F: { name: "Fahrenheit", symbol: "°F" },
+            K: { name: "Kelvin", symbol: "K" }
+          }
+        }
+      };
+
+      const state = {
+        category: "length",
+        selections: {
+          length: { from: "m", to: "ft" },
+          weight: { from: "kg", to: "lb" },
+          temperature: { from: "C", to: "F" }
+        },
+        history: loadHistory(),
+        swapRotated: false
+      };
+
+      const tabButtons = Array.from(document.querySelectorAll(".tab"));
+      const panel = document.getElementById("panel-converter");
+      const inputEl = document.getElementById("input-value");
+      const fromSelect = document.getElementById("from-unit");
+      const toSelect = document.getElementById("to-unit");
+      const resultEl = document.getElementById("result-value");
+      const swapBtn = document.getElementById("swap-btn");
+      const noticeEl = document.getElementById("notice");
+      const formulaEl = document.getElementById("formula");
+      const historyListEl = document.getElementById("history-list");
+      const historyEmptyEl = document.getElementById("history-empty");
+      const clearBtn = document.getElementById("clear-btn");
+
+      let recordTimer = null;
+
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter((item) => {
+            return (
+              item &&
+              typeof item.category === "string" &&
+              Object.prototype.hasOwnProperty.call(CATEGORIES, item.category) &&
+              Object.prototype.hasOwnProperty.call(CATEGORIES[item.category].units, item.from) &&
+              Object.prototype.hasOwnProperty.call(CATEGORIES[item.category].units, item.to) &&
+              typeof item.input === "number" &&
+              Number.isFinite(item.input) &&
+              typeof item.output === "number" &&
+              Number.isFinite(item.output)
+            );
+          }).slice(0, MAX_HISTORY);
+        } catch {
+          return [];
+        }
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history));
+        } catch {
+          // Ignore storage quota or privacy-mode errors.
+        }
+      }
+
+      function toCelsius(value, unit) {
+        if (unit === "C") return value;
+        if (unit === "F") return (value - 32) * (5 / 9);
+        return value - 273.15;
+      }
+
+      function fromCelsius(value, unit) {
+        if (unit === "C") return value;
+        if (unit === "F") return value * (9 / 5) + 32;
+        return value + 273.15;
+      }
+
+      function convertValue(category, value, from, to) {
+        if (from === to) return value;
+        if (category === "temperature") {
+          return fromCelsius(toCelsius(value, from), to);
+        }
+        const units = CATEGORIES[category].units;
+        return (value * units[from].factor) / units[to].factor;
+      }
+
+      function formatNumber(num) {
+        if (!Number.isFinite(num)) return "—";
+        const cleaned = Number(num.toPrecision(10));
+        if (cleaned === 0) return "0";
+        const abs = Math.abs(cleaned);
+        if (abs >= 1e9 || (abs > 0 && abs < 1e-6)) {
+          return cleaned.toExponential(4).replace(/\.?0+(e)/, "$1");
+        }
+        return cleaned.toLocaleString("en-US", {
+          maximumFractionDigits: 6,
+          useGrouping: true
+        });
+      }
+
+      function formatInputNumber(num) {
+        if (!Number.isFinite(num)) return "";
+        const cleaned = Number(num.toPrecision(10));
+        return cleaned === 0 ? "0" : String(cleaned);
+      }
+
+      function populateUnitSelects() {
+        const cat = CATEGORIES[state.category];
+        const sel = state.selections[state.category];
+        const entries = Object.entries(cat.units);
+
+        fromSelect.innerHTML = "";
+        toSelect.innerHTML = "";
+
+        for (const [code, info] of entries) {
+          const optFrom = document.createElement("option");
+          optFrom.value = code;
+          optFrom.textContent = `${info.name} (${info.symbol})`;
+          fromSelect.appendChild(optFrom);
+
+          const optTo = document.createElement("option");
+          optTo.value = code;
+          optTo.textContent = `${info.name} (${info.symbol})`;
+          toSelect.appendChild(optTo);
+        }
+
+        fromSelect.value = sel.from;
+        toSelect.value = sel.to;
+      }
+
+      function updateFormula(category, from, to) {
+        const units = CATEGORIES[category].units;
+        const fromSym = units[from].symbol;
+        const toSym = units[to].symbol;
+
+        if (category === "temperature") {
+          if (from === to) {
+            formulaEl.textContent = `1 ${fromSym} = 1 ${toSym}`;
+          } else if (from === "C" && to === "F") {
+            formulaEl.textContent = "°F = (°C × 9/5) + 32";
+          } else if (from === "F" && to === "C") {
+            formulaEl.textContent = "°C = (°F − 32) × 5/9";
+          } else if (from === "C" && to === "K") {
+            formulaEl.textContent = "K = °C + 273.15";
+          } else if (from === "K" && to === "C") {
+            formulaEl.textContent = "°C = K − 273.15";
+          } else if (from === "F" && to === "K") {
+            formulaEl.textContent = "K = (°F − 32) × 5/9 + 273.15";
+          } else if (from === "K" && to === "F") {
+            formulaEl.textContent = "°F = (K − 273.15) × 9/5 + 32";
+          }
+          return;
+        }
+
+        const oneUnit = convertValue(category, 1, from, to);
+        formulaEl.textContent = `1 ${fromSym} = ${formatNumber(oneUnit)} ${toSym}`;
+      }
+
+      function computeAndRender({ shouldRecord = false } = {}) {
+        const category = state.category;
+        const from = fromSelect.value;
+        const to = toSelect.value;
+        state.selections[category] = { from, to };
+
+        updateFormula(category, from, to);
+
+        const raw = inputEl.value.trim();
+        if (raw === "") {
+          resultEl.textContent = "—";
+          resultEl.classList.add("empty");
+          noticeEl.textContent = "";
+          noticeEl.classList.remove("visible");
+          return;
+        }
+
+        const num = Number(raw);
+        if (!Number.isFinite(num)) {
+          resultEl.textContent = "—";
+          resultEl.classList.add("empty");
+          noticeEl.textContent = "Enter a valid number.";
+          noticeEl.classList.add("visible");
+          return;
+        }
+
+        if (category === "temperature" && toCelsius(num, from) < -273.15 - 1e-9) {
+          noticeEl.textContent = "Below absolute zero (−273.15 °C / 0 K).";
+          noticeEl.classList.add("visible");
+        } else {
+          noticeEl.textContent = "";
+          noticeEl.classList.remove("visible");
+        }
+
+        const converted = convertValue(category, num, from, to);
+        if (!Number.isFinite(converted)) {
+          resultEl.textContent = "—";
+          resultEl.classList.add("empty");
+          noticeEl.textContent = "Result is out of range.";
+          noticeEl.classList.add("visible");
+          return;
+        }
+
+        resultEl.textContent = formatNumber(converted);
+        resultEl.classList.remove("empty");
+
+        if (shouldRecord) {
+          addHistoryEntry(category, num, from, converted, to);
+        }
+      }
+
+      function scheduleRecord() {
+        clearTimeout(recordTimer);
+        recordTimer = setTimeout(() => {
+          const raw = inputEl.value.trim();
+          if (raw === "") return;
+          const num = Number(raw);
+          if (!Number.isFinite(num)) return;
+          const category = state.category;
+          const from = fromSelect.value;
+          const to = toSelect.value;
+          const converted = convertValue(category, num, from, to);
+          if (!Number.isFinite(converted)) return;
+          addHistoryEntry(category, num, from, converted, to);
+        }, 650);
+      }
+
+      function addHistoryEntry(category, input, from, output, to) {
+        const entry = { category, input, from, output, to };
+        const top = state.history[0];
+        if (
+          top &&
+          top.category === entry.category &&
+          top.from === entry.from &&
+          top.to === entry.to &&
+          top.input === entry.input
+        ) {
+          return;
+        }
+
+        state.history.unshift(entry);
+        if (state.history.length > MAX_HISTORY) {
+          state.history.length = MAX_HISTORY;
+        }
+        saveHistory();
+        renderHistory();
+      }
+
+      function renderHistory() {
+        historyListEl.innerHTML = "";
+        const hasItems = state.history.length > 0;
+        clearBtn.disabled = !hasItems;
+        historyEmptyEl.style.display = hasItems ? "none" : "block";
+
+        for (const item of state.history) {
+          const cat = CATEGORIES[item.category];
+          const fromSym = cat.units[item.from].symbol;
+          const toSym = cat.units[item.to].symbol;
+
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "history-item";
+          btn.title = "Load this conversion";
+
+          const eq = document.createElement("span");
+          eq.className = "history-eq";
+          eq.textContent = `${formatNumber(item.input)} ${fromSym} = ${formatNumber(item.output)} ${toSym}`;
+
+          const badge = document.createElement("span");
+          badge.className = "history-cat";
+          badge.textContent = cat.label;
+
+          btn.appendChild(eq);
+          btn.appendChild(badge);
+          btn.addEventListener("click", () => {
+            clearTimeout(recordTimer);
+            setCategory(item.category, { preserveInput: false });
+            fromSelect.value = item.from;
+            toSelect.value = item.to;
+            state.selections[item.category] = { from: item.from, to: item.to };
+            inputEl.value = formatInputNumber(item.input);
+            computeAndRender({ shouldRecord: false });
+          });
+
+          li.appendChild(btn);
+          historyListEl.appendChild(li);
+        }
+      }
+
+      function setCategory(category, { preserveInput = true } = {}) {
+        state.category = category;
+        for (const btn of tabButtons) {
+          const selected = btn.dataset.category === category;
+          btn.setAttribute("aria-selected", String(selected));
+          btn.tabIndex = selected ? 0 : -1;
+          if (selected) {
+            panel.setAttribute("aria-labelledby", btn.id);
+          }
+        }
+        if (category === "temperature") {
+          inputEl.removeAttribute("inputmode");
+        } else {
+          inputEl.setAttribute("inputmode", "decimal");
+        }
+        populateUnitSelects();
+        if (preserveInput) {
+          computeAndRender({ shouldRecord: false });
+        }
+      }
+
+      // Event listeners
+      tabButtons.forEach((btn, idx) => {
+        btn.addEventListener("click", () => {
+          clearTimeout(recordTimer);
+          setCategory(btn.dataset.category);
+        });
+
+        btn.addEventListener("keydown", (event) => {
+          let nextIdx = -1;
+          if (event.key === "ArrowRight") nextIdx = (idx + 1) % tabButtons.length;
+          else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+          if (nextIdx !== -1) {
+            event.preventDefault();
+            clearTimeout(recordTimer);
+            const target = tabButtons[nextIdx];
+            setCategory(target.dataset.category);
+            target.focus();
+          }
+        });
+      });
+
+      inputEl.addEventListener("input", () => {
+        computeAndRender({ shouldRecord: false });
+        scheduleRecord();
+      });
+
+      inputEl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          clearTimeout(recordTimer);
+          computeAndRender({ shouldRecord: true });
+        }
+      });
+
+      fromSelect.addEventListener("change", () => {
+        clearTimeout(recordTimer);
+        computeAndRender({ shouldRecord: true });
+      });
+
+      toSelect.addEventListener("change", () => {
+        clearTimeout(recordTimer);
+        computeAndRender({ shouldRecord: true });
+      });
+
+      swapBtn.addEventListener("click", () => {
+        clearTimeout(recordTimer);
+        const prevFrom = fromSelect.value;
+        fromSelect.value = toSelect.value;
+        toSelect.value = prevFrom;
+        state.swapRotated = !state.swapRotated;
+        swapBtn.classList.toggle("rotated", state.swapRotated);
+        computeAndRender({ shouldRecord: true });
+      });
+
+      clearBtn.addEventListener("click", () => {
+        clearTimeout(recordTimer);
+        state.history = [];
+        saveHistory();
+        renderHistory();
+      });
+
+      // Initialize
+      populateUnitSelects();
+      computeAndRender({ shouldRecord: false });
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>

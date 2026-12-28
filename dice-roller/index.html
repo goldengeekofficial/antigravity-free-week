@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="A fast, tactile mobile dice roller for 1 to 6 dice with shake animation, running total, and last 10 rolls history.">
+  <meta name="theme-color" content="#F4F1EA">
+  <title>Dice Roller</title>
+  <style>
+    :root {
+      --bg: #F4F1EA;
+      --surface: #FFFFFF;
+      --surface-muted: #EBE6DC;
+      --ink: #1D2320;
+      --ink-secondary: #5E625D;
+      --ink-muted: #848781;
+      --accent: #1E5A44;
+      --accent-hover: #174936;
+      --accent-active: #123A2B;
+      --pip-one: #B84231;
+      --border: rgba(29, 35, 32, 0.1);
+      --border-strong: rgba(29, 35, 32, 0.16);
+      --shadow-die: 0 2px 0 #DDD6C9, 0 6px 14px rgba(29, 35, 32, 0.09);
+      --shadow-card: 0 1px 2px rgba(29, 35, 32, 0.05), 0 6px 20px rgba(29, 35, 32, 0.04);
+      --shadow-btn: 0 3px 0 #113628, 0 8px 18px rgba(30, 90, 68, 0.24);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px 0;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 1.375rem;
+      font-weight: 750;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Dice count selector */
+    .selector-card {
+      background: var(--surface-muted);
+      border-radius: var(--radius-md);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .count-group {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .count-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 650;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+    }
+
+    .count-btn:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .count-btn:active {
+      transform: scale(0.95);
+    }
+
+    .count-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(29, 35, 32, 0.1), 0 1px 1px rgba(29, 35, 32, 0.06);
+    }
+
+    .count-btn:focus-visible,
+    .roll-btn:focus-visible,
+    .clear-btn:focus-visible {
+      outline: 2.5px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Stage */
+    .stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 20px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .dice-tray {
+      width: 100%;
+      min-height: 196px;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 4px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .dice-tray[data-count="1"] {
+      --die-size: 104px;
+      --pip-size: 18px;
+    }
+
+    .dice-tray[data-count="2"] {
+      --die-size: 92px;
+      --pip-size: 16px;
+      gap: 18px;
+    }
+
+    .dice-tray[data-count="3"] {
+      --die-size: 80px;
+      --pip-size: 14px;
+      gap: 14px;
+    }
+
+    .dice-tray[data-count="4"] {
+      --die-size: 82px;
+      --pip-size: 14px;
+      max-width: 210px;
+      gap: 16px;
+    }
+
+    .dice-tray[data-count="5"],
+    .dice-tray[data-count="6"] {
+      --die-size: 78px;
+      --pip-size: 13px;
+      max-width: 280px;
+      gap: 14px;
+    }
+
+    /* Die */
+    .die {
+      width: var(--die-size, 82px);
+      height: var(--die-size, 82px);
+      background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F4 100%);
+      border: 1px solid rgba(29, 35, 32, 0.12);
+      border-radius: 20%;
+      box-shadow: var(--shadow-die);
+      padding: 15%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      place-items: center;
+      will-change: transform;
+    }
+
+    .pip {
+      width: var(--pip-size, 14px);
+      height: var(--pip-size, 14px);
+      border-radius: 50%;
+      background-color: var(--ink);
+      box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .die[data-value="1"] .pip {
+      width: calc(var(--pip-size, 14px) * 1.25);
+      height: calc(var(--pip-size, 14px) * 1.25);
+      background-color: var(--pip-one);
+      box-shadow: inset 0 1.5px 2.5px rgba(90, 20, 10, 0.4);
+    }
+
+    /* Shake animation */
+    @keyframes die-shake {
+      0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+      18%  { transform: translate3d(-5px, -6px, 0) rotate(-10deg); }
+      36%  { transform: translate3d(6px, -3px, 0) rotate(9deg); }
+      54%  { transform: translate3d(-4px, 4px, 0) rotate(-7deg); }
+      72%  { transform: translate3d(4px, -2px, 0) rotate(6deg); }
+      88%  { transform: translate3d(-2px, 1px, 0) rotate(-3deg); }
+      100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    }
+
+    @keyframes die-shake-alt {
+      0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+      18%  { transform: translate3d(5px, -5px, 0) rotate(10deg); }
+      36%  { transform: translate3d(-6px, -2px, 0) rotate(-8deg); }
+      54%  { transform: translate3d(4px, 4px, 0) rotate(7deg); }
+      72%  { transform: translate3d(-3px, -3px, 0) rotate(-5deg); }
+      88%  { transform: translate3d(2px, 1px, 0) rotate(2deg); }
+      100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    }
+
+    .die.is-shaking {
+      animation: die-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    .die.is-shaking:nth-child(even) {
+      animation-name: die-shake-alt;
+    }
+
+    /* Total */
+    .total-bar {
+      width: 100%;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+
+    .total-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-secondary);
+    }
+
+    .total-value {
+      font-size: 2.25rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      transition: opacity 0.12s ease;
+    }
+
+    .total-value.is-rolling {
+      opacity: 0.45;
+    }
+
+    /* Roll button */
+    .roll-btn {
+      appearance: none;
+      width: 100%;
+      height: 56px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--accent);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 1.0625rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: var(--shadow-btn);
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: background-color 0.14s ease, transform 0.08s ease, box-shadow 0.08s ease, opacity 0.14s ease;
+    }
+
+    .roll-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .roll-btn:active:not(:disabled) {
+      background: var(--accent-active);
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #113628, 0 4px 10px rgba(30, 90, 68, 0.2);
+    }
+
+    .roll-btn:disabled {
+      opacity: 0.82;
+      cursor: default;
+    }
+
+    /* History */
+    .history-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .history-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    .history-count {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clear-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .clear-btn:hover:not(:disabled) {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .clear-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .clear-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+    }
+
+    .history-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .history-index {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 24px;
+    }
+
+    .history-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .chip.is-one {
+      color: var(--pip-one);
+    }
+
+    .history-total {
+      font-size: 1.0625rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .history-empty {
+      margin: 0;
+      padding: 26px 16px;
+      text-align: center;
+      font-size: 0.875rem;
+      color: var(--ink-muted);
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Small phone tweaks */
+    @media (max-width: 360px) {
+      .dice-tray[data-count="3"] {
+        --die-size: 72px;
+        --pip-size: 12px;
+        gap: 10px;
+      }
+
+      .dice-tray[data-count="5"],
+      .dice-tray[data-count="6"] {
+        --die-size: 70px;
+        --pip-size: 12px;
+        gap: 10px;
+      }
+
+      .stage {
+        padding: 16px 12px 14px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .die.is-shaking,
+      .die.is-shaking:nth-child(even) {
+        animation: none;
+      }
+
+      .count-btn,
+      .roll-btn,
+      .clear-btn,
+      .total-value {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <h1 class="title">Dice Roller</h1>
+      <span class="subtitle" id="diceLabel">2 dice</span>
+    </header>
+
+    <section class="selector-card" aria-label="Dice count">
+      <div class="count-group" role="group" aria-label="Select number of dice">
+        <button type="button" class="count-btn" data-count="1" aria-pressed="false" aria-label="1 die">1</button>
+        <button type="button" class="count-btn" data-count="2" aria-pressed="true" aria-label="2 dice">2</button>
+        <button type="button" class="count-btn" data-count="3" aria-pressed="false" aria-label="3 dice">3</button>
+        <button type="button" class="count-btn" data-count="4" aria-pressed="false" aria-label="4 dice">4</button>
+        <button type="button" class="count-btn" data-count="5" aria-pressed="false" aria-label="5 dice">5</button>
+        <button type="button" class="count-btn" data-count="6" aria-pressed="false" aria-label="6 dice">6</button>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="Dice stage">
+      <div class="dice-tray" id="diceTray" data-count="2"></div>
+
+      <div class="total-bar">
+        <span class="total-label" id="totalLabel">Total</span>
+        <span class="total-value" id="totalValue" aria-labelledby="totalLabel">7</span>
+      </div>
+
+      <button type="button" class="roll-btn" id="rollBtn">Roll</button>
+    </section>
+
+    <section class="history-card" aria-label="Roll history">
+      <div class="history-header">
+        <div class="history-title-wrap">
+          <h2 class="history-title">History</h2>
+          <span class="history-count" id="historyCount">0 / 10</span>
+        </div>
+        <button type="button" class="clear-btn" id="clearBtn" disabled>Clear</button>
+      </div>
+      <ol class="history-list" id="historyList" aria-label="Last 10 rolls"></ol>
+      <p class="history-empty" id="historyEmpty">No rolls yet. Tap Roll to begin.</p>
+    </section>
+
+    <div class="visually-hidden" id="liveAnnouncer" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var MAX_HISTORY = 10;
+      var ROLL_DURATION_MS = 420;
+      var PREVIEW_INTERVAL_MS = 70;
+      var STORAGE_KEY = "dice_roller_state_v1";
+
+      // 3x3 grid coordinates (row, col) for each die face 1..6
+      var PIP_LAYOUTS = {
+        1: [[2, 2]],
+        2: [[1, 3], [3, 1]],
+        3: [[1, 3], [2, 2], [3, 1]],
+        4: [[1, 1], [1, 3], [3, 1], [3, 3]],
+        5: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3]],
+        6: [[1, 1], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3]]
+      };
+
+      var diceTray = document.getElementById("diceTray");
+      var diceLabel = document.getElementById("diceLabel");
+      var totalValue = document.getElementById("totalValue");
+      var rollBtn = document.getElementById("rollBtn");
+      var clearBtn = document.getElementById("clearBtn");
+      var historyList = document.getElementById("historyList");
+      var historyCount = document.getElementById("historyCount");
+      var historyEmpty = document.getElementById("historyEmpty");
+      var liveAnnouncer = document.getElementById("liveAnnouncer");
+      var countButtons = Array.prototype.slice.call(document.querySelectorAll(".count-btn"));
+
+      var reducedMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+      var state = {
+        count: 2,
+        values: [4, 3],
+        history: [],
+        nextRollNumber: 1,
+        isRolling: false
+      };
+
+      var previewTimer = null;
+      var settleTimer = null;
+
+      function randomDie() {
+        if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+          var buf = new Uint32Array(1);
+          var max = 0x100000000;
+          var limit = max - (max % 6);
+          var n;
+          do {
+            window.crypto.getRandomValues(buf);
+            n = buf[0];
+          } while (n >= limit);
+          return (n % 6) + 1;
+        }
+        return Math.floor(Math.random() * 6) + 1;
+      }
+
+      function isValidDieValue(v) {
+        return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 6;
+      }
+
+      function loadState() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return;
+
+          if (typeof parsed.count === "number" && Number.isInteger(parsed.count) && parsed.count >= 1 && parsed.count <= 6) {
+            state.count = parsed.count;
+          }
+
+          if (Array.isArray(parsed.values) && parsed.values.length === state.count && parsed.values.every(isValidDieValue)) {
+            state.values = parsed.values.slice();
+          } else {
+            state.values = [];
+            for (var i = 0; i < state.count; i++) {
+              state.values.push(randomDie());
+            }
+          }
+
+          if (Array.isArray(parsed.history)) {
+            var validHistory = [];
+            for (var j = 0; j < parsed.history.length && validHistory.length < MAX_HISTORY; j++) {
+              var entry = parsed.history[j];
+              if (
+                entry &&
+                typeof entry === "object" &&
+                typeof entry.id === "number" &&
+                Number.isInteger(entry.id) &&
+                entry.id >= 1 &&
+                Array.isArray(entry.values) &&
+                entry.values.length >= 1 &&
+                entry.values.length <= 6 &&
+                entry.values.every(isValidDieValue)
+              ) {
+                validHistory.push({
+                  id: entry.id,
+                  values: entry.values.slice(),
+                  total: entry.values.reduce(function (a, b) { return a + b; }, 0)
+                });
+              }
+            }
+            state.history = validHistory;
+          }
+
+          var maxId = 0;
+          for (var k = 0; k < state.history.length; k++) {
+            if (state.history[k].id > maxId) maxId = state.history[k].id;
+          }
+          if (typeof parsed.nextRollNumber === "number" && Number.isInteger(parsed.nextRollNumber) && parsed.nextRollNumber >= 1) {
+            state.nextRollNumber = Math.max(parsed.nextRollNumber, maxId + 1);
+          } else {
+            state.nextRollNumber = maxId + 1;
+          }
+        } catch (err) {
+          // Ignore storage errors (e.g. private mode or restricted origin)
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            count: state.count,
+            values: state.values,
+            history: state.history,
+            nextRollNumber: state.nextRollNumber
+          }));
+        } catch (err) {
+          // Ignore storage errors
+        }
+      }
+
+      function sum(arr) {
+        var total = 0;
+        for (var i = 0; i < arr.length; i++) {
+          total += arr[i];
+        }
+        return total;
+      }
+
+      function createDieElement(value, index) {
+        var die = document.createElement("div");
+        die.className = "die";
+        die.setAttribute("data-value", String(value));
+        die.setAttribute("role", "img");
+        die.setAttribute("aria-label", "Die " + (index + 1) + ": " + value);
+        fillDiePips(die, value);
+        return die;
+      }
+
+      function fillDiePips(die, value) {
+        while (die.firstChild) {
+          die.removeChild(die.firstChild);
+        }
+        var coords = PIP_LAYOUTS[value] || PIP_LAYOUTS[1];
+        for (var i = 0; i < coords.length; i++) {
+          var pip = document.createElement("span");
+          pip.className = "pip";
+          pip.style.gridRow = String(coords[i][0]);
+          pip.style.gridColumn = String(coords[i][1]);
+          die.appendChild(pip);
+        }
+      }
+
+      function updateDieElement(die, value, index) {
+        die.setAttribute("data-value", String(value));
+        die.setAttribute("aria-label", "Die " + (index + 1) + ": " + value);
+        fillDiePips(die, value);
+      }
+
+      function renderSelector() {
+        for (var i = 0; i < countButtons.length; i++) {
+          var btn = countButtons[i];
+          var btnCount = parseInt(btn.getAttribute("data-count"), 10);
+          btn.setAttribute("aria-pressed", btnCount === state.count ? "true" : "false");
+        }
+        diceLabel.textContent = state.count === 1 ? "1 die" : state.count + " dice";
+      }
+
+      function renderDice(values) {
+        diceTray.setAttribute("data-count", String(values.length));
+        var existing = diceTray.children;
+
+        if (existing.length === values.length) {
+          for (var i = 0; i < values.length; i++) {
+            updateDieElement(existing[i], values[i], i);
+          }
+          return;
+        }
+
+        while (diceTray.firstChild) {
+          diceTray.removeChild(diceTray.firstChild);
+        }
+        for (var j = 0; j < values.length; j++) {
+          diceTray.appendChild(createDieElement(values[j], j));
+        }
+      }
+
+      function renderTotal(values) {
+        totalValue.textContent = String(sum(values));
+      }
+
+      function renderHistory() {
+        while (historyList.firstChild) {
+          historyList.removeChild(historyList.firstChild);
+        }
+
+        var len = state.history.length;
+        historyCount.textContent = len + " / " + MAX_HISTORY;
+        clearBtn.disabled = len === 0;
+        historyEmpty.hidden = len > 0;
+
+        for (var i = 0; i < len; i++) {
+          var entry = state.history[i];
+          var li = document.createElement("li");
+          li.className = "history-item";
+
+          var left = document.createElement("div");
+          left.className = "history-left";
+
+          var idx = document.createElement("span");
+          idx.className = "history-index";
+          idx.textContent = "#" + entry.id;
+          left.appendChild(idx);
+
+          var chips = document.createElement("div");
+          chips.className = "history-chips";
+          chips.setAttribute("aria-label", "Dice values: " + entry.values.join(", "));
+          for (var j = 0; j < entry.values.length; j++) {
+            var val = entry.values[j];
+            var chip = document.createElement("span");
+            chip.className = val === 1 ? "chip is-one" : "chip";
+            chip.textContent = String(val);
+            chips.appendChild(chip);
+          }
+          left.appendChild(chips);
+
+          var total = document.createElement("span");
+          total.className = "history-total";
+          total.textContent = "= " + entry.total;
+
+          li.appendChild(left);
+          li.appendChild(total);
+          historyList.appendChild(li);
+        }
+      }
+
+      function cancelActiveRoll() {
+        if (previewTimer !== null) {
+          window.clearInterval(previewTimer);
+          previewTimer = null;
+        }
+        if (settleTimer !== null) {
+          window.clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+        state.isRolling = false;
+        rollBtn.disabled = false;
+        totalValue.classList.remove("is-rolling");
+        var diceEls = diceTray.children;
+        for (var i = 0; i < diceEls.length; i++) {
+          diceEls[i].classList.remove("is-shaking");
+        }
+      }
+
+      function setDiceCount(nextCount) {
+        if (nextCount < 1 || nextCount > 6) return;
+        if (nextCount === state.count && !state.isRolling) return;
+
+        cancelActiveRoll();
+        state.count = nextCount;
+
+        if (state.values.length > nextCount) {
+          state.values = state.values.slice(0, nextCount);
+        } else {
+          while (state.values.length < nextCount) {
+            state.values.push(randomDie());
+          }
+        }
+
+        renderSelector();
+        renderDice(state.values);
+        renderTotal(state.values);
+        saveState();
+      }
+
+      function commitRoll(finalValues) {
+        state.values = finalValues;
+        var total = sum(finalValues);
+
+        state.history.unshift({
+          id: state.nextRollNumber,
+          values: finalValues.slice(),
+          total: total
+        });
+        state.nextRollNumber += 1;
+
+        if (state.history.length > MAX_HISTORY) {
+          state.history.length = MAX_HISTORY;
+        }
+
+        renderDice(finalValues);
+        renderTotal(finalValues);
+        renderHistory();
+        saveState();
+
+        liveAnnouncer.textContent = "Rolled " + finalValues.join(", ") + ". Total " + total + ".";
+      }
+
+      function triggerRoll() {
+        if (state.isRolling) return;
+
+        var finalValues = [];
+        for (var i = 0; i < state.count; i++) {
+          finalValues.push(randomDie());
+        }
+
+        if (reducedMotionQuery && reducedMotionQuery.matches) {
+          commitRoll(finalValues);
+          return;
+        }
+
+        state.isRolling = true;
+        rollBtn.disabled = true;
+        totalValue.classList.add("is-rolling");
+
+        var diceEls = diceTray.children;
+        for (var j = 0; j < diceEls.length; j++) {
+          diceEls[j].classList.remove("is-shaking");
+          // Force reflow so the animation replays reliably every roll
+          void diceEls[j].offsetWidth;
+          diceEls[j].classList.add("is-shaking");
+        }
+
+        previewTimer = window.setInterval(function () {
+          var previewValues = [];
+          for (var k = 0; k < state.count; k++) {
+            previewValues.push(randomDie());
+          }
+          renderDice(previewValues);
+        }, PREVIEW_INTERVAL_MS);
+
+        settleTimer = window.setTimeout(function () {
+          cancelActiveRoll();
+          commitRoll(finalValues);
+        }, ROLL_DURATION_MS);
+      }
+
+      function clearHistory() {
+        if (state.history.length === 0) return;
+        state.history = [];
+        state.nextRollNumber = 1;
+        renderHistory();
+        saveState();
+        liveAnnouncer.textContent = "Roll history cleared.";
+      }
+
+      // Wire events
+      for (var i = 0; i < countButtons.length; i++) {
+        countButtons[i].addEventListener("click", function () {
+          var nextCount = parseInt(this.getAttribute("data-count"), 10);
+          setDiceCount(nextCount);
+        });
+      }
+
+      rollBtn.addEventListener("click", triggerRoll);
+      diceTray.addEventListener("click", triggerRoll);
+      clearBtn.addEventListener("click", clearHistory);
+
+      // Initial render
+      loadState();
+      renderSelector();
+      renderDice(state.values);
+      renderTotal(state.values);
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
